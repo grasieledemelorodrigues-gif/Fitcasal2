@@ -1,0 +1,2487 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Heart,
+  Wallet,
+  Dumbbell,
+  Utensils,
+  Calendar,
+  Lock,
+  Unlock,
+  Plus,
+  Trash2,
+  CheckCircle2,
+  TrendingUp,
+  Award,
+  Flame,
+  PiggyBank,
+  Sparkles,
+  Settings,
+  RefreshCw,
+  Edit3,
+  Check,
+  X,
+  Download,
+  Upload,
+  Cloud,
+  Wifi,
+  WifiOff,
+  Clock
+} from 'lucide-react';
+
+// ==========================================
+// 1. DADOS INICIAIS & CONFIGURAÇÕES PADRÃO
+// ==========================================
+const DEFAULT_PIN = '2025';
+const STORAGE_KEY = 'fitfinancas_grasiele_eduardo_v2';
+const CLOUD_CONFIG_KEY = 'fitfinancas_cloud_config_v1';
+
+const USERS = {
+  grasiele: {
+    id: 'grasiele',
+    name: 'Grasiele',
+    role: 'Parceira',
+    accent: '#ec4899',
+    badgeBg: 'bg-pink-100 text-pink-700 border-pink-200',
+    buttonBg: 'bg-pink-600 hover:bg-pink-700',
+    ringColor: 'focus:ring-pink-400',
+    weight: 62.5,
+    weightHistory: [
+      { date: '01/12', weight: 63.4 },
+      { date: '08/12', weight: 62.9 },
+      { date: '14/12', weight: 62.5 }
+    ],
+    weeklyWorkoutGoal: 4,
+    streak: 9,
+    points: 1840,
+    level: 'Ouro',
+    prs: [
+      { exercise: 'Agachamento Livre', weight: 65, unit: 'kg', date: '10/12' },
+      { exercise: 'Supino Reto', weight: 32, unit: 'kg', date: '08/12' },
+      { exercise: 'Levantamento Terra', weight: 70, unit: 'kg', date: '12/12' }
+    ],
+    todayWorkoutDone: true,
+    todayWorkoutType: 'Inferiores + Glúteo (Força)',
+    todayCaloriesBurned: 420
+  },
+  eduardo: {
+    id: 'eduardo',
+    name: 'Eduardo',
+    role: 'Parceiro',
+    accent: '#3b82f6',
+    badgeBg: 'bg-blue-100 text-blue-700 border-blue-200',
+    buttonBg: 'bg-blue-600 hover:bg-blue-700',
+    ringColor: 'focus:ring-blue-400',
+    weight: 78.0,
+    weightHistory: [
+      { date: '01/12', weight: 79.2 },
+      { date: '08/12', weight: 78.5 },
+      { date: '14/12', weight: 78.0 }
+    ],
+    weeklyWorkoutGoal: 4,
+    streak: 12,
+    points: 2290,
+    level: 'Platina',
+    prs: [
+      { exercise: 'Supino Reto', weight: 84, unit: 'kg', date: '11/12' },
+      { exercise: 'Agachamento Livre', weight: 110, unit: 'kg', date: '09/12' },
+      { exercise: 'Remada Curvada', weight: 76, unit: 'kg', date: '13/12' }
+    ],
+    todayWorkoutDone: true,
+    todayWorkoutType: 'Peito, Ombros & Tríceps',
+    todayCaloriesBurned: 560
+  }
+};
+
+const CARDIO_MODALITIES = [
+  { id: 'walk', label: 'Caminhada', met: 3.8 },
+  { id: 'run', label: 'Corrida', met: 8.8 },
+  { id: 'bike', label: 'Bicicleta / Spinning', met: 6.8 },
+  { id: 'stairs', label: 'Simulador de Escada', met: 8.0 },
+  { id: 'elliptical', label: 'Elíptico', met: 5.0 },
+  { id: 'jump_rope', label: 'Pular Corda', met: 11.0 },
+  { id: 'hiit', label: 'HIIT / Funcional', met: 8.5 },
+  { id: 'swim', label: 'Natação', met: 7.0 }
+];
+
+const FOOD_CATALOG = [
+  { id: 'egg', name: 'Ovo de Galinha (cozido/mexido)', mode: 'unit', unitLabel: 'unidade(s)', gramsPerUnit: 50, kcalPer100g: 143, proteinPer100g: 12.6, category: 'Proteína' },
+  { id: 'banana', name: 'Banana Prata / Nanica', mode: 'unit', unitLabel: 'unidade(s)', gramsPerUnit: 85, kcalPer100g: 92, proteinPer100g: 1.2, category: 'Fruta' },
+  { id: 'bread', name: 'Pão Francês', mode: 'unit', unitLabel: 'unidade(s)', gramsPerUnit: 50, kcalPer100g: 300, proteinPer100g: 8.0, category: 'Carboidrato' },
+  { id: 'whey_scoop', name: 'Scoop de Whey Protein', mode: 'unit', unitLabel: 'scoop(s)', gramsPerUnit: 30, kcalPer100g: 390, proteinPer100g: 76.0, category: 'Suplemento' },
+  { id: 'cheese_slice', name: 'Fatia de Queijo Mussarela', mode: 'unit', unitLabel: 'fatia(s)', gramsPerUnit: 20, kcalPer100g: 315, proteinPer100g: 22.0, category: 'Laticínio' },
+  { id: 'peanut_spoon', name: 'Colher de Sopa Pasta de Amendoim', mode: 'unit', unitLabel: 'colher(es)', gramsPerUnit: 15, kcalPer100g: 590, proteinPer100g: 25.0, category: 'Gordura Boa' },
+  { id: 'rice', name: 'Arroz Branco Cozido', mode: 'grams', defaultGrams: 150, kcalPer100g: 128, proteinPer100g: 2.5, category: 'Carboidrato' },
+  { id: 'beans', name: 'Feijão Carioca Cozido', mode: 'grams', defaultGrams: 120, kcalPer100g: 76, proteinPer100g: 4.8, category: 'Leguminosa' },
+  { id: 'chicken', name: 'Peito de Frango Grelhado', mode: 'grams', defaultGrams: 150, kcalPer100g: 159, proteinPer100g: 32.0, category: 'Proteína' },
+  { id: 'cuscuz', name: 'Cuscuz de Milho Cozido', mode: 'grams', defaultGrams: 150, kcalPer100g: 112, proteinPer100g: 2.2, category: 'Carboidrato' },
+  { id: 'oats', name: 'Aveia em Flocos', mode: 'grams', defaultGrams: 40, kcalPer100g: 389, proteinPer100g: 14.0, category: 'Carboidrato' },
+  { id: 'sweet_potato', name: 'Batata Doce Cozida', mode: 'grams', defaultGrams: 150, kcalPer100g: 77, proteinPer100g: 0.6, category: 'Carboidrato' },
+  { id: 'pasta', name: 'Macarrão Cozido', mode: 'grams', defaultGrams: 150, kcalPer100g: 140, proteinPer100g: 4.9, category: 'Carboidrato' },
+  { id: 'avocado', name: 'Abacate / Guacamole', mode: 'grams', defaultGrams: 80, kcalPer100g: 160, proteinPer100g: 2.0, category: 'Gordura Boa' }
+];
+
+const INITIAL_TRANSACTIONS = [
+  { id: 1, title: 'Supermercado do Mês', amount: 640.0, category: 'Alimentação', paidBy: 'grasiele', split: '50/50', date: '12/12', recurring: true },
+  { id: 2, title: 'Internet Fibra + Streaming', amount: 160.0, category: 'Moradia', paidBy: 'eduardo', split: '50/50', date: '10/12', recurring: true },
+  { id: 3, title: 'Jantar Japonês de Sexta', amount: 210.0, category: 'Lazer', paidBy: 'grasiele', split: '50/50', date: '11/12', recurring: false },
+  { id: 4, title: 'Suplementos & Vitaminas', amount: 290.0, category: 'Saúde & Fitness', paidBy: 'eduardo', split: '50/50', date: '08/12', recurring: false }
+];
+
+const INITIAL_CAIXINHAS = [
+  { id: 'c1', name: 'Viagem Praia / Final de Ano', target: 4500, current: 2850, color: 'from-pink-500 to-rose-400' },
+  { id: 'c2', name: 'Reserva de Emergência do Casal', target: 10000, current: 6400, color: 'from-blue-500 to-cyan-400' },
+  { id: 'c3', name: 'Upgrade Casa & Cozinha Fit', target: 3000, current: 1350, color: 'from-emerald-500 to-teal-400' }
+];
+
+const INITIAL_MEAL_LOGS = [
+  { id: 'm1', userId: 'grasiele', foodName: 'Ovo de Galinha (cozido/mexido)', detail: '2 unidade(s) (100g)', grams: 100, kcal: 143, protein: 12.6, time: '08:15' },
+  { id: 'm2', userId: 'grasiele', foodName: 'Banana Prata / Nanica', detail: '1 unidade(s) (85g)', grams: 85, kcal: 78, protein: 1.0, time: '08:20' },
+  { id: 'm3', userId: 'eduardo', foodName: 'Peito de Frango Grelhado', detail: '200g', grams: 200, kcal: 318, protein: 64.0, time: '12:30' },
+  { id: 'm4', userId: 'eduardo', foodName: 'Arroz Branco Cozido', detail: '200g', grams: 200, kcal: 256, protein: 5.0, time: '12:30' }
+];
+
+const INITIAL_WORKOUT_LOGS = [
+  { id: 'w1', userId: 'grasiele', kind: 'strength', label: 'Inferiores + Glúteo (Força)', durationMinutes: 55, kcal: 420, time: '07:10' },
+  { id: 'w2', userId: 'eduardo', kind: 'cardio', modality: 'Corrida', label: 'Cardio: Corrida', durationMinutes: 45, kcal: 560, time: '18:00' }
+];
+
+const INITIAL_GOALS = [
+  { id: 'g1', title: 'Treinar 4x por semana juntos ou no mesmo dia', owner: 'casal', progress: 75, due: 'Semanal' },
+  { id: 'g2', title: 'Fechar o mês dentro do orçamento de R$ 2.800', owner: 'casal', progress: 54, due: 'Dezembro' },
+  { id: 'g3', title: 'Bater 75kg no Agachamento Livre', owner: 'grasiele', progress: 86, due: 'Meta Curto Prazo' },
+  { id: 'g4', title: 'Correr 5km abaixo de 26 minutos', owner: 'eduardo', progress: 80, due: 'Meta Curto Prazo' }
+];
+
+const INITIAL_STATE = {
+  pin: DEFAULT_PIN,
+  monthlyBudget: 2800,
+  vacationMode: false,
+  users: USERS,
+  transactions: INITIAL_TRANSACTIONS,
+  caixinhas: INITIAL_CAIXINHAS,
+  mealLogs: INITIAL_MEAL_LOGS,
+  workoutLogs: INITIAL_WORKOUT_LOGS,
+  goals: INITIAL_GOALS
+};
+
+function getLevelFromPoints(pts) {
+  if (pts >= 3500) return 'Diamante';
+  if (pts >= 2000) return 'Platina';
+  if (pts >= 1000) return 'Ouro';
+  if (pts >= 400) return 'Prata';
+  return 'Bronze';
+}
+
+function getMoodInfo(user, vacationMode) {
+  if (vacationMode) {
+    return {
+      mood: 'relax',
+      label: 'Modo Férias 🌴',
+      desc: 'Descansando e recarregando as energias sem culpa!'
+    };
+  }
+  const doneCount = user.weeklyCompletedCount || 0;
+  const goalCount = user.weeklyWorkoutGoal || 4;
+  if (user.todayWorkoutDone || doneCount >= goalCount) {
+    return {
+      mood: 'happy',
+      label: 'Miau Radiante ✨',
+      desc: `Meta em dia (${doneCount}/${goalCount} na semana) e foco total!`
+    };
+  }
+  if (user.streak >= 5) {
+    return {
+      mood: 'focused',
+      label: 'Gato Focado 🎯',
+      desc: `Sequência de ${user.streak} dias — falta pouco para bater a meta!`
+    };
+  }
+  return {
+    mood: 'sleepy',
+    label: 'Pedindo Carinho 🐾',
+    desc: 'Que tal registrar o treino ou o cardio de hoje?'
+  };
+}
+
+// ==========================================
+// 2. MASCOTES DE GATINHOS REATIVOS (SVG)
+// ==========================================
+function CatMascot({ user, mood, size = 86 }) {
+  const isPink = user.id === 'grasiele';
+  const furMain = isPink ? '#fff1f5' : '#eff6ff';
+  const furShade = isPink ? '#fbcfe8' : '#bfdbfe';
+  const earInner = isPink ? '#f472b6' : '#60a5fa';
+  const outline = isPink ? '#9d174d' : '#1e3a8a';
+
+  return (
+    <div className="relative flex flex-col items-center select-none">
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 120 120"
+        className="drop-shadow-sm transition-transform duration-300 hover:scale-105"
+      >
+        <path
+          d={
+            mood === 'happy'
+              ? 'M92 86 Q114 70 108 48'
+              : 'M92 88 Q112 84 106 66'
+          }
+          fill="none"
+          stroke={furShade}
+          strokeWidth="9"
+          strokeLinecap="round"
+        />
+        <path
+          d={
+            mood === 'happy'
+              ? 'M92 86 Q114 70 108 48'
+              : 'M92 88 Q112 84 106 66'
+          }
+          fill="none"
+          stroke={outline}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+
+        <ellipse cx="60" cy="84" rx="28" ry="24" fill={furMain} stroke={outline} strokeWidth="2.5" />
+        <ellipse cx="60" cy="88" rx="16" ry="13" fill="#ffffff" opacity="0.85" />
+
+        <polygon points="26,52 22,18 50,36" fill={furMain} stroke={outline} strokeWidth="2.5" strokeLinejoin="round" />
+        <polygon points="30,47 27,25 45,37" fill={earInner} opacity="0.55" />
+
+        <polygon points="94,52 98,18 70,36" fill={furMain} stroke={outline} strokeWidth="2.5" strokeLinejoin="round" />
+        <polygon points="90,47 93,25 75,37" fill={earInner} opacity="0.55" />
+
+        <ellipse cx="60" cy="52" rx="34" ry="27" fill={furMain} stroke={outline} strokeWidth="2.5" />
+
+        {isPink ? (
+          <g transform="translate(76, 20)">
+            <polygon points="0,6 -10,-2 -8,12" fill="#ec4899" stroke={outline} strokeWidth="2" />
+            <polygon points="0,6 10,-2 8,12" fill="#ec4899" stroke={outline} strokeWidth="2" />
+            <circle cx="0" cy="6" r="4" fill="#fbcfe8" stroke={outline} strokeWidth="2" />
+          </g>
+        ) : (
+          <rect x="44" y="25" width="32" height="7" rx="3.5" fill="#3b82f6" stroke={outline} strokeWidth="2" />
+        )}
+
+        {mood === 'happy' || mood === 'relax' ? (
+          <>
+            <path d="M41 51 Q46 45 51 51" fill="none" stroke={outline} strokeWidth="2.8" strokeLinecap="round" />
+            <path d="M69 51 Q74 45 79 51" fill="none" stroke={outline} strokeWidth="2.8" strokeLinecap="round" />
+          </>
+        ) : mood === 'sleepy' ? (
+          <>
+            <path d="M41 52 Q46 56 51 52" fill="none" stroke={outline} strokeWidth="2.5" strokeLinecap="round" />
+            <path d="M69 52 Q74 56 79 52" fill="none" stroke={outline} strokeWidth="2.5" strokeLinecap="round" />
+          </>
+        ) : (
+          <>
+            <circle cx="46" cy="50" r="5" fill={outline} />
+            <circle cx="44.5" cy="48.2" r="1.8" fill="#ffffff" />
+            <circle cx="74" cy="50" r="5" fill={outline} />
+            <circle cx="72.5" cy="48.2" r="1.8" fill="#ffffff" />
+          </>
+        )}
+
+        <ellipse cx="36" cy="57" rx="5.5" ry="3.2" fill="#fb7185" opacity="0.45" />
+        <ellipse cx="84" cy="57" rx="5.5" ry="3.2" fill="#fb7185" opacity="0.45" />
+
+        <polygon points="57,56 63,56 60,60" fill="#f43f5e" />
+        {mood === 'happy' ? (
+          <path d="M53 62 Q56.5 67 60 62 Q63.5 67 67 62" fill="none" stroke={outline} strokeWidth="2.2" strokeLinecap="round" />
+        ) : (
+          <path d="M55 62 Q60 65 65 62" fill="none" stroke={outline} strokeWidth="2.2" strokeLinecap="round" />
+        )}
+
+        <line x1="18" y1="53" x2="31" y2="55" stroke={outline} strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+        <line x1="18" y1="60" x2="31" y2="59" stroke={outline} strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+        <line x1="102" y1="53" x2="89" y2="55" stroke={outline} strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+        <line x1="102" y1="60" x2="89" y2="59" stroke={outline} strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+
+        <ellipse cx="47" cy="105" rx="8" ry="4.5" fill={furMain} stroke={outline} strokeWidth="2.2" />
+        <ellipse cx="73" cy="105" rx="8" ry="4.5" fill={furMain} stroke={outline} strokeWidth="2.2" />
+      </svg>
+    </div>
+  );
+}
+
+// ==========================================
+// 3. TELA DE BLOQUEIO POR PIN DO CASAL
+// ==========================================
+function PinLockScreen({ expectedPin, onUnlock }) {
+  const [pinInput, setPinInput] = useState('');
+  const [error, setError] = useState(false);
+
+  const handleDigit = (digit) => {
+    if (pinInput.length >= 8) return;
+    const next = pinInput + digit;
+    setPinInput(next);
+    setError(false);
+
+    if (next === expectedPin) {
+      setTimeout(() => onUnlock(), 180);
+    } else if (next.length === expectedPin.length && next !== expectedPin) {
+      setError(true);
+      setTimeout(() => {
+        setPinInput('');
+        setError(false);
+      }, 450);
+    }
+  };
+
+  const handleBackspace = () => {
+    setPinInput((prev) => prev.slice(0, -1));
+    setError(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-rose-50 via-white to-blue-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-white/90 backdrop-blur rounded-3xl shadow-xl border border-rose-100 p-6 text-center">
+        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-pink-500 to-blue-500 text-white shadow-md mb-3">
+          <Lock className="w-7 h-7" />
+        </div>
+        <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight">FitFinanças</h1>
+        <p className="text-sm text-slate-500 mt-1">
+          Espaço privado de <span className="font-semibold text-pink-600">Grasiele</span> &{' '}
+          <span className="font-semibold text-blue-600">Eduardo</span>
+        </p>
+
+        <div className="flex justify-center gap-3 my-6">
+          {Array.from({ length: Math.max(4, expectedPin.length) }).map((_, idx) => {
+            const filled = idx < pinInput.length;
+            return (
+              <div
+                key={idx}
+                className={`w-4 h-4 rounded-full transition-all duration-200 ${
+                  error
+                    ? 'bg-red-500 scale-110'
+                    : filled
+                    ? 'bg-gradient-to-tr from-pink-500 to-blue-500 scale-110'
+                    : 'bg-slate-200'
+                }`}
+              />
+            );
+          })}
+        </div>
+
+        {error && (
+          <p className="text-xs font-semibold text-red-500 mb-3">
+            PIN incorreto! Tente novamente.
+          </p>
+        )}
+
+        <div className="grid grid-cols-3 gap-3 max-w-[260px] mx-auto">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((num) => (
+            <button
+              key={num}
+              onClick={() => handleDigit(num)}
+              className="h-14 rounded-2xl bg-slate-50 hover:bg-slate-100 active:scale-95 text-lg font-bold text-slate-700 border border-slate-200/70 transition"
+            >
+              {num}
+            </button>
+          ))}
+          <button
+            onClick={() => {
+              setPinInput('');
+              setError(false);
+            }}
+            className="h-14 rounded-2xl bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-600 transition"
+          >
+            Limpar
+          </button>
+          <button
+            onClick={() => handleDigit('0')}
+            className="h-14 rounded-2xl bg-slate-50 hover:bg-slate-100 active:scale-95 text-lg font-bold text-slate-700 border border-slate-200/70 transition"
+          >
+            0
+          </button>
+          <button
+            onClick={handleBackspace}
+            className="h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-600 transition"
+          >
+            ⌫
+          </button>
+        </div>
+
+        <p className="text-[11px] text-slate-400 mt-5">
+          PIN padrão inicial: <span className="font-mono font-semibold">{DEFAULT_PIN}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 4. APLICAÇÃO PRINCIPAL FITFINANÇAS
+// ==========================================
+export default function FitFinancas() {
+  const [state, setState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...INITIAL_STATE,
+          ...parsed,
+          users: {
+            grasiele: { ...INITIAL_STATE.users.grasiele, ...(parsed.users?.grasiele || {}) },
+            eduardo: { ...INITIAL_STATE.users.eduardo, ...(parsed.users?.eduardo || {}) }
+          }
+        };
+      }
+    } catch (e) {
+      console.error('Erro ao carregar dados locais:', e);
+    }
+    return INITIAL_STATE;
+  });
+
+  const [cloudConfig, setCloudConfig] = useState(() => {
+    try {
+      const savedCloud = localStorage.getItem(CLOUD_CONFIG_KEY);
+      if (savedCloud) return JSON.parse(savedCloud);
+    } catch (e) {}
+    return { projectId: '', roomCode: 'casal-fit-sala', enabled: false };
+  });
+
+  const [cloudStatus, setCloudStatus] = useState('idle'); // 'idle' | 'syncing' | 'synced' | 'error'
+  const [cloudMessage, setCloudMessage] = useState('');
+
+  const [unlocked, setUnlocked] = useState(false);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [activeUser, setActiveUser] = useState('grasiele');
+  const [showSettings, setShowSettings] = useState(false);
+
+  // Estados de Finanças
+  const [txTitle, setTxTitle] = useState('');
+  const [txAmount, setTxAmount] = useState('');
+  const [txCategory, setTxCategory] = useState('Alimentação');
+  const [txSplit, setTxSplit] = useState('50/50');
+  const [txRecurring, setTxRecurring] = useState(false);
+  const [budgetInput, setBudgetInput] = useState(String(state.monthlyBudget));
+  const [caixinhaAddAmounts, setCaixinhaAddAmounts] = useState({});
+
+  // Estados de Treinos & Cardio
+  const [workoutType, setWorkoutType] = useState('');
+  const [workoutDuration, setWorkoutDuration] = useState('50');
+  const [workoutKcal, setWorkoutKcal] = useState('');
+
+  const [cardioModalityId, setCardioModalityId] = useState('run');
+  const [cardioTimeUnit, setCardioTimeUnit] = useState('minutes'); // 'minutes' | 'hours'
+  const [cardioTimeValue, setCardioTimeValue] = useState('30');
+  const [cardioManualKcal, setCardioManualKcal] = useState('');
+
+  const [newWeight, setNewWeight] = useState('');
+  const [prExercise, setPrExercise] = useState('');
+  const [prWeight, setPrWeight] = useState('');
+  const [editingKcalId, setEditingKcalId] = useState(null);
+  const [editingKcalValue, setEditingKcalValue] = useState('');
+
+  // Estados de Alimentação
+  const [selectedFoodId, setSelectedFoodId] = useState(FOOD_CATALOG[0].id);
+  const [foodQuantity, setFoodQuantity] = useState('1');
+  const [foodGrams, setFoodGrams] = useState('150');
+  const [customFoodName, setCustomFoodName] = useState('');
+  const [customFoodKcal, setCustomFoodKcal] = useState('');
+  const [customFoodProtein, setCustomFoodProtein] = useState('');
+
+  // Estados de Planejamento e Ajustes
+  const [newGoalTitle, setNewGoalTitle] = useState('');
+  const [newGoalOwner, setNewGoalOwner] = useState('casal');
+  const [newPinInput, setNewPinInput] = useState('');
+  const [goalWeeklyInput, setGoalWeeklyInput] = useState(String(state.users.grasiele.weeklyWorkoutGoal || 4));
+  const [feedbackBanner, setFeedbackBanner] = useState('');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.error('Erro ao salvar dados locais:', e);
+    }
+  }, [state]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cloudConfig));
+    } catch (e) {}
+  }, [cloudConfig]);
+
+  const notify = (msg) => {
+    setFeedbackBanner(msg);
+    setTimeout(() => {
+      setFeedbackBanner((prev) => (prev === msg ? '' : prev));
+    }, 3200);
+  };
+
+  // ==========================================
+  // 5. SINCRONIZAÇÃO EM TEMPO REAL (FIRESTORE)
+  // ==========================================
+  const getFirestoreDocUrl = (projId, room) => {
+    const cleanProj = encodeURIComponent(projId.trim());
+    const cleanRoom = encodeURIComponent(room.trim() || 'casal-fit-sala');
+    return `https://firestore.googleapis.com/v1/projects/${cleanProj}/databases/(default)/documents/fitfinancas_rooms/${cleanRoom}`;
+  };
+
+  const pushStateToCloud = async (nextState, cfg = cloudConfig) => {
+    if (!cfg.enabled || !cfg.projectId.trim()) return;
+    try {
+      setCloudStatus('syncing');
+      const url = getFirestoreDocUrl(cfg.projectId, cfg.roomCode);
+      const payload = {
+        fields: {
+          payloadJson: { stringValue: JSON.stringify(nextState) },
+          updatedAt: { stringValue: new Date().toISOString() },
+          updatedBy: { stringValue: activeUser }
+        }
+      };
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setCloudStatus('synced');
+      setCloudMessage('Sincronizado na nuvem');
+    } catch (err) {
+      setCloudStatus('error');
+      setCloudMessage('Falha ao enviar para o Firestore. Verifique o ID e regras de teste.');
+    }
+  };
+
+  const pullStateFromCloud = async (cfg = cloudConfig, silent = false) => {
+    if (!cfg.enabled || !cfg.projectId.trim()) return;
+    try {
+      if (!silent) setCloudStatus('syncing');
+      const url = getFirestoreDocUrl(cfg.projectId, cfg.roomCode);
+      const res = await fetch(url);
+      if (res.status === 404) {
+        await pushStateToCloud(state, cfg);
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const rawJson = data?.fields?.payloadJson?.stringValue;
+      if (rawJson) {
+        const parsed = JSON.parse(rawJson);
+        setState((prev) => {
+          if (JSON.stringify(prev) === JSON.stringify(parsed)) return prev;
+          return {
+            ...INITIAL_STATE,
+            ...parsed,
+            users: {
+              grasiele: { ...INITIAL_STATE.users.grasiele, ...(parsed.users?.grasiele || {}) },
+              eduardo: { ...INITIAL_STATE.users.eduardo, ...(parsed.users?.eduardo || {}) }
+            }
+          };
+        });
+      }
+      setCloudStatus('synced');
+      setCloudMessage('Atualizado em tempo real');
+    } catch (err) {
+      setCloudStatus('error');
+      if (!silent) setCloudMessage('Não foi possível ler do Firestore. Confirme o ID do projeto.');
+    }
+  };
+
+  useEffect(() => {
+    if (!cloudConfig.enabled || !cloudConfig.projectId.trim()) return;
+    pullStateFromCloud(cloudConfig, true);
+    const interval = setInterval(() => {
+      pullStateFromCloud(cloudConfig, true);
+    }, 4500);
+    return () => clearInterval(interval);
+  }, [cloudConfig.enabled, cloudConfig.projectId, cloudConfig.roomCode]);
+
+  const commitState = (updater, toastMsg) => {
+    setState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      pushStateToCloud(next);
+      return next;
+    });
+    if (toastMsg) notify(toastMsg);
+  };
+
+  const currentUser = state.users[activeUser];
+  const partnerUser = state.users[activeUser === 'grasiele' ? 'eduardo' : 'grasiele'];
+
+  // ==========================================
+  // 6. CÁLCULOS DE FINANÇAS, TREINOS & DIETA
+  // ==========================================
+  const totalSpent = useMemo(
+    () => state.transactions.reduce((acc, t) => acc + Number(t.amount || 0), 0),
+    [state.transactions]
+  );
+
+  const balanceSummary = useMemo(() => {
+    let grasielePaid = 0;
+    let eduardoPaid = 0;
+    let grasieleShare = 0;
+    let eduardoShare = 0;
+
+    state.transactions.forEach((t) => {
+      const amt = Number(t.amount || 0);
+      if (t.paidBy === 'grasiele') grasielePaid += amt;
+      else eduardoPaid += amt;
+
+      if (t.split === '50/50') {
+        grasieleShare += amt / 2;
+        eduardoShare += amt / 2;
+      } else if (t.split === 'grasiele') {
+        grasieleShare += amt;
+      } else if (t.split === 'eduardo') {
+        eduardoShare += amt;
+      }
+    });
+
+    const net = (grasielePaid - grasieleShare) - (eduardoPaid - eduardoShare);
+    return {
+      grasielePaid,
+      eduardoPaid,
+      net
+    };
+  }, [state.transactions]);
+
+  const categoryBreakdown = useMemo(() => {
+    const map = {};
+    state.transactions.forEach((t) => {
+      const cat = t.category || 'Outros';
+      map[cat] = (map[cat] || 0) + Number(t.amount || 0);
+    });
+    return Object.entries(map)
+      .map(([category, amount]) => ({
+        category,
+        amount,
+        pct: totalSpent > 0 ? Math.round((amount / totalSpent) * 100) : 0
+      }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [state.transactions, totalSpent]);
+
+  const nutritionByUser = useMemo(() => {
+    const calc = (uid) => {
+      const items = state.mealLogs.filter((m) => m.userId === uid);
+      return {
+        kcal: items.reduce((s, i) => s + Number(i.kcal || 0), 0),
+        protein: items.reduce((s, i) => s + Number(i.protein || 0), 0),
+        count: items.length
+      };
+    };
+    return {
+      grasiele: calc('grasiele'),
+      eduardo: calc('eduardo')
+    };
+  }, [state.mealLogs]);
+
+  const cardioHoursByUser = useMemo(() => {
+    const calcHours = (uid) => {
+      const mins = state.workoutLogs
+        .filter((w) => w.userId === uid && w.kind === 'cardio')
+        .reduce((s, w) => s + Number(w.durationMinutes || 0), 0);
+      return (mins / 60).toFixed(1);
+    };
+    return {
+      grasiele: calcHours('grasiele'),
+      eduardo: calcHours('eduardo')
+    };
+  }, [state.workoutLogs]);
+
+  const selectedFood = useMemo(
+    () => FOOD_CATALOG.find((f) => f.id === selectedFoodId) || FOOD_CATALOG[0],
+    [selectedFoodId]
+  );
+
+  const previewFoodNutrition = useMemo(() => {
+    const grams =
+      selectedFood.mode === 'unit'
+        ? Math.max(0, Number(foodQuantity || 0)) * selectedFood.gramsPerUnit
+        : Math.max(0, Number(foodGrams || 0));
+    const kcal = Math.round((grams / 100) * selectedFood.kcalPer100g);
+    const protein = Number(((grams / 100) * selectedFood.proteinPer100g).toFixed(1));
+    return { grams, kcal, protein };
+  }, [selectedFood, foodQuantity, foodGrams]);
+
+  const selectedCardioModality = useMemo(
+    () => CARDIO_MODALITIES.find((m) => m.id === cardioModalityId) || CARDIO_MODALITIES[0],
+    [cardioModalityId]
+  );
+
+  const previewCardioMinutes = useMemo(() => {
+    const val = Math.max(0, Number(cardioTimeValue || 0));
+    return cardioTimeUnit === 'hours' ? Math.round(val * 60) : Math.round(val);
+  }, [cardioTimeValue, cardioTimeUnit]);
+
+  const estimatedCardioKcal = useMemo(() => {
+    const hours = previewCardioMinutes / 60;
+    const weightKg = Number(currentUser.weight || 70);
+    return Math.max(10, Math.round(selectedCardioModality.met * weightKg * hours));
+  }, [selectedCardioModality, currentUser.weight, previewCardioMinutes]);
+
+  // ==========================================
+  // 7. AÇÕES / HANDLERS
+  // ==========================================
+  const handleAddTransaction = (e) => {
+    e.preventDefault();
+    const amt = parseFloat(txAmount);
+    if (!txTitle.trim() || isNaN(amt) || amt <= 0) return;
+
+    const newTx = {
+      id: Date.now(),
+      title: txTitle.trim(),
+      amount: amt,
+      category: txCategory,
+      paidBy: activeUser,
+      split: txSplit,
+      date: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+      recurring: txRecurring
+    };
+
+    commitState(
+      (prev) => ({
+        ...prev,
+        transactions: [newTx, ...prev.transactions]
+      }),
+      'Lançamento adicionado!'
+    );
+
+    setTxTitle('');
+    setTxAmount('');
+    setTxRecurring(false);
+  };
+
+  const handleDeleteTransaction = (id) => {
+    commitState(
+      (prev) => ({
+        ...prev,
+        transactions: prev.transactions.filter((t) => t.id !== id)
+      }),
+      'Lançamento removido.'
+    );
+  };
+
+  const handleSettleBalance = () => {
+    if (Math.abs(balanceSummary.net) < 0.01) return;
+    const debtor = balanceSummary.net > 0 ? 'eduardo' : 'grasiele';
+    const creditor = debtor === 'eduardo' ? 'grasiele' : 'eduardo';
+    const amount = Number(Math.abs(balanceSummary.net).toFixed(2));
+
+    const settlementTx = {
+      id: Date.now(),
+      title: `Acerto de contas (${state.users[debtor].name} → ${state.users[creditor].name})`,
+      amount,
+      category: 'Acerto 50/50',
+      paidBy: debtor,
+      split: creditor,
+      date: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+      recurring: false
+    };
+
+    commitState(
+      (prev) => ({
+        ...prev,
+        transactions: [settlementTx, ...prev.transactions]
+      }),
+      'Saldo 50/50 acertado!'
+    );
+  };
+
+  const handleContributeCaixinha = (caixinhaId) => {
+    const val = parseFloat(caixinhaAddAmounts[caixinhaId] || '0');
+    if (isNaN(val) || val <= 0) return;
+
+    commitState(
+      (prev) => ({
+        ...prev,
+        caixinhas: prev.caixinhas.map((c) =>
+          c.id === caixinhaId ? { ...c, current: c.current + val } : c
+        )
+      }),
+      'Aporte registrado na caixinha!'
+    );
+    setCaixinhaAddAmounts((prev) => ({ ...prev, [caixinhaId]: '' }));
+  };
+
+  const handleSaveBudget = (e) => {
+    e.preventDefault();
+    const val = parseFloat(budgetInput);
+    if (isNaN(val) || val <= 0) return;
+    commitState((prev) => ({ ...prev, monthlyBudget: val }), 'Orçamento mensal atualizado!');
+  };
+
+  const handleToggleVacation = () => {
+    commitState(
+      (prev) => ({ ...prev, vacationMode: !prev.vacationMode }),
+      !state.vacationMode ? 'Modo Férias ativado 🌴' : 'Modo Férias desativado!'
+    );
+  };
+
+  const handleAddStrengthWorkout = (e) => {
+    e.preventDefault();
+    const dur = Math.max(5, parseInt(workoutDuration || '45', 10));
+    const autoKcal = Math.round(dur * 0.11 * Number(currentUser.weight || 70));
+    const finalKcal = workoutKcal.trim() ? Math.max(1, parseInt(workoutKcal, 10)) : autoKcal;
+    const label = workoutType.trim() || 'Treino de Força';
+
+    const logItem = {
+      id: Date.now(),
+      userId: activeUser,
+      kind: 'strength',
+      label,
+      durationMinutes: dur,
+      kcal: finalKcal,
+      time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    commitState((prev) => {
+      const u = prev.users[activeUser];
+      const nextPts = u.points + 80;
+      const nextStreak = u.todayWorkoutDone ? u.streak : u.streak + 1;
+      const nextWeekly = Math.min(u.weeklyWorkoutGoal || 4, (u.weeklyCompletedCount || 1) + 1);
+      return {
+        ...prev,
+        workoutLogs: [logItem, ...prev.workoutLogs],
+        users: {
+          ...prev.users,
+          [activeUser]: {
+            ...u,
+            todayWorkoutDone: true,
+            todayWorkoutType: label,
+            todayCaloriesBurned: (u.todayCaloriesBurned || 0) + finalKcal,
+            streak: nextStreak,
+            points: nextPts,
+            level: getLevelFromPoints(nextPts),
+            weeklyCompletedCount: nextWeekly
+          }
+        }
+      };
+    }, `Treino registrado (+${finalKcal} kcal)!`);
+
+    setWorkoutType('');
+    setWorkoutKcal('');
+  };
+
+  const handleAddCardioWorkout = (e) => {
+    e.preventDefault();
+    if (previewCardioMinutes <= 0) return;
+    const finalKcal = cardioManualKcal.trim()
+      ? Math.max(1, parseInt(cardioManualKcal, 10))
+      : estimatedCardioKcal;
+
+    const timeDesc =
+      cardioTimeUnit === 'hours'
+        ? `${Number(cardioTimeValue)}h (${previewCardioMinutes} min)`
+        : `${previewCardioMinutes} min`;
+
+    const logItem = {
+      id: Date.now(),
+      userId: activeUser,
+      kind: 'cardio',
+      modality: selectedCardioModality.label,
+      label: `Cardio: ${selectedCardioModality.label} (${timeDesc})`,
+      durationMinutes: previewCardioMinutes,
+      kcal: finalKcal,
+      time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    commitState((prev) => {
+      const u = prev.users[activeUser];
+      const nextPts = u.points + 70;
+      return {
+        ...prev,
+        workoutLogs: [logItem, ...prev.workoutLogs],
+        users: {
+          ...prev.users,
+          [activeUser]: {
+            ...u,
+            todayCaloriesBurned: (u.todayCaloriesBurned || 0) + finalKcal,
+            points: nextPts,
+            level: getLevelFromPoints(nextPts)
+          }
+        }
+      };
+    }, `Cardio de ${timeDesc} salvo (${finalKcal} kcal)!`);
+
+    setCardioManualKcal('');
+  };
+
+  const handleSaveEditedKcal = (workoutId) => {
+    const val = parseInt(editingKcalValue, 10);
+    if (isNaN(val) || val < 0) return;
+    commitState(
+      (prev) => ({
+        ...prev,
+        workoutLogs: prev.workoutLogs.map((w) => (w.id === workoutId ? { ...w, kcal: val } : w))
+      }),
+      'Kcal atualizada!'
+    );
+    setEditingKcalId(null);
+    setEditingKcalValue('');
+  };
+
+  const handleDeleteWorkout = (workoutId) => {
+    commitState(
+      (prev) => ({
+        ...prev,
+        workoutLogs: prev.workoutLogs.filter((w) => w.id !== workoutId)
+      }),
+      'Registro de treino excluído.'
+    );
+  };
+
+  const handleUpdateWeight = (e) => {
+    e.preventDefault();
+    const wVal = parseFloat(newWeight.replace(',', '.'));
+    if (isNaN(wVal) || wVal <= 20 || wVal > 300) return;
+
+    const todayLabel = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    commitState((prev) => {
+      const u = prev.users[activeUser];
+      const hist = [...(u.weightHistory || []), { date: todayLabel, weight: wVal }];
+      return {
+        ...prev,
+        users: {
+          ...prev.users,
+          [activeUser]: {
+            ...u,
+            weight: wVal,
+            weightHistory: hist.slice(-8)
+          }
+        }
+      };
+    }, `Peso de ${currentUser.name} atualizado para ${wVal} kg!`);
+
+    setNewWeight('');
+  };
+
+  const handleAddPr = (e) => {
+    e.preventDefault();
+    const pVal = parseFloat(prWeight.replace(',', '.'));
+    if (!prExercise.trim() || isNaN(pVal) || pVal <= 0) return;
+
+    const todayLabel = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    commitState((prev) => {
+      const u = prev.users[activeUser];
+      const nextPts = u.points + 100;
+      return {
+        ...prev,
+        users: {
+          ...prev.users,
+          [activeUser]: {
+            ...u,
+            points: nextPts,
+            level: getLevelFromPoints(nextPts),
+            prs: [{ exercise: prExercise.trim(), weight: pVal, unit: 'kg', date: todayLabel }, ...u.prs]
+          }
+        }
+      };
+    }, 'Novo Recorde Pessoal (PR) salvo!');
+
+    setPrExercise('');
+    setPrWeight('');
+  };
+
+  const handleAddCatalogMeal = (e) => {
+    e.preventDefault();
+    if (previewFoodNutrition.grams <= 0) return;
+
+    const detail =
+      selectedFood.mode === 'unit'
+        ? `${Number(foodQuantity)} ${selectedFood.unitLabel} (${previewFoodNutrition.grams}g)`
+        : `${previewFoodNutrition.grams}g`;
+
+    const newMeal = {
+      id: Date.now(),
+      userId: activeUser,
+      foodName: selectedFood.name,
+      detail,
+      grams: previewFoodNutrition.grams,
+      kcal: previewFoodNutrition.kcal,
+      protein: previewFoodNutrition.protein,
+      time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    commitState(
+      (prev) => ({
+        ...prev,
+        mealLogs: [newMeal, ...prev.mealLogs]
+      }),
+      `${selectedFood.name} adicionado à alimentação!`
+    );
+  };
+
+  const handleAddCustomMeal = (e) => {
+    e.preventDefault();
+    const kcalVal = parseInt(customFoodKcal, 10);
+    if (!customFoodName.trim() || isNaN(kcalVal) || kcalVal <= 0) return;
+    const protVal = parseFloat(customFoodProtein || '0') || 0;
+
+    const newMeal = {
+      id: Date.now(),
+      userId: activeUser,
+      foodName: customFoodName.trim(),
+      detail: 'Item avulso',
+      grams: 0,
+      kcal: kcalVal,
+      protein: protVal,
+      time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    commitState(
+      (prev) => ({
+        ...prev,
+        mealLogs: [newMeal, ...prev.mealLogs]
+      }),
+      'Alimento avulso registrado!'
+    );
+
+    setCustomFoodName('');
+    setCustomFoodKcal('');
+    setCustomFoodProtein('');
+  };
+
+  const handleDeleteMeal = (mealId) => {
+    commitState(
+      (prev) => ({
+        ...prev,
+        mealLogs: prev.mealLogs.filter((m) => m.id !== mealId)
+      }),
+      'Alimento removido.'
+    );
+  };
+
+  const handleAddGoal = (e) => {
+    e.preventDefault();
+    if (!newGoalTitle.trim()) return;
+    const newGoal = {
+      id: Date.now(),
+      title: newGoalTitle.trim(),
+      owner: newGoalOwner,
+      progress: 15,
+      due: 'Em andamento'
+    };
+    commitState(
+      (prev) => ({
+        ...prev,
+        goals: [newGoal, ...prev.goals]
+      }),
+      'Nova meta adicionada ao planejamento!'
+    );
+    setNewGoalTitle('');
+  };
+
+  const handleStepGoalProgress = (goalId, delta) => {
+    commitState((prev) => ({
+      ...prev,
+      goals: prev.goals.map((g) =>
+        g.id === goalId
+          ? { ...g, progress: Math.max(0, Math.min(100, g.progress + delta)) }
+          : g
+      )
+    }));
+  };
+
+  const handleSaveSettings = (e) => {
+    e.preventDefault();
+    const weeklyVal = Math.max(1, Math.min(7, parseInt(goalWeeklyInput || '4', 10)));
+    const pinClean = newPinInput.trim();
+    if (pinClean && !/^\d{4,8}$/.test(pinClean)) {
+      notify('O PIN deve ter entre 4 e 8 números.');
+      return;
+    }
+
+    commitState(
+      (prev) => ({
+        ...prev,
+        pin: pinClean || prev.pin,
+        users: {
+          grasiele: { ...prev.users.grasiele, weeklyWorkoutGoal: weeklyVal },
+          eduardo: { ...prev.users.eduardo, weeklyWorkoutGoal: weeklyVal }
+        }
+      }),
+      'Ajustes salvos com sucesso!'
+    );
+    setNewPinInput('');
+  };
+
+  const handleExportBackup = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fitfinancas-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify('Backup JSON exportado!');
+  };
+
+  const handleImportBackup = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(String(ev.target?.result || '{}'));
+        if (parsed && parsed.users) {
+          commitState(
+            (prev) => ({
+              ...prev,
+              ...parsed,
+              users: {
+                grasiele: { ...prev.users.grasiele, ...(parsed.users.grasiele || {}) },
+                eduardo: { ...prev.users.eduardo, ...(parsed.users.eduardo || {}) }
+              }
+            }),
+            'Backup restaurado e sincronizado!'
+          );
+        }
+      } catch {
+        notify('Arquivo de backup inválido.');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  if (!unlocked) {
+    return <PinLockScreen expectedPin={state.pin} onUnlock={() => setUnlocked(true)} />;
+  }
+
+  const budgetPct = Math.min(100, Math.round((totalSpent / Math.max(1, state.monthlyBudget)) * 100));
+  const grasieleMood = getMoodInfo(state.users.grasiele, state.vacationMode);
+  const eduardoMood = getMoodInfo(state.users.eduardo, state.vacationMode);
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-rose-50/70 via-slate-50 to-blue-50/70 text-slate-800 pb-12">
+      {/* BARRA SUPERIOR */}
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-pink-500 via-rose-500 to-blue-500 flex items-center justify-center text-white shadow">
+              <Heart className="w-5 h-5 fill-white" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-extrabold tracking-tight text-slate-900">FitFinanças</h1>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                  Grasiele & Eduardo
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                {cloudConfig.enabled ? (
+                  <>
+                    <Wifi className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-emerald-700 font-medium">
+                      {cloudMessage || `Sala: ${cloudConfig.roomCode}`}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <WifiOff className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Modo local (ative a nuvem em Ajustes)</span>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* SELETOR DE PERFIL ATIVO & BOTÕES */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200/70">
+              <button
+                onClick={() => setActiveUser('grasiele')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  activeUser === 'grasiele'
+                    ? 'bg-pink-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Grasiele
+              </button>
+              <button
+                onClick={() => setActiveUser('eduardo')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  activeUser === 'eduardo'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Eduardo
+              </button>
+            </div>
+
+            <button
+              onClick={() => setShowSettings((s) => !s)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white transition"
+            >
+              <Settings className="w-4 h-4" />
+              Ajustes & PIN
+            </button>
+
+            <button
+              onClick={() => setUnlocked(false)}
+              title="Bloquear tela"
+              className="p-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition"
+            >
+              <Lock className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* NAVEGAÇÃO POR ABAS */}
+        <div className="max-w-6xl mx-auto px-4 pb-2 flex gap-1.5 overflow-x-auto">
+          {[
+            { id: 'overview', label: 'Visão Geral', icon: Sparkles },
+            { id: 'finances', label: 'Finanças do Casal', icon: Wallet },
+            { id: 'workouts', label: 'Treinos & Cardio', icon: Dumbbell },
+            { id: 'nutrition', label: 'Alimentação', icon: Utensils },
+            { id: 'planning', label: 'Planejamento', icon: Calendar }
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                  isActive
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'bg-white/70 text-slate-600 hover:bg-white hover:text-slate-900 border border-slate-200/60'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      {/* AVISO FLUTUANTE */}
+      {feedbackBanner && (
+        <div className="max-w-6xl mx-auto px-4 mt-3">
+          <div className="bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-2xl shadow flex items-center justify-between">
+            <span>{feedbackBanner}</span>
+            <button onClick={() => setFeedbackBanner('')}>
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* PAINEL DE AJUSTES, PIN & SINCRONIZAÇÃO EM NUVEM */}
+      {showSettings && (
+        <div className="max-w-6xl mx-auto px-4 mt-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-5 space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  Ajustes, PIN do Casal & Nuvem em Tempo Real
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Configure o PIN, a meta semanal de treinos e a sincronização automática entre celulares.
+                </p>
+              </div>
+              <button
+                onClick={() => setShowSettings(false)}
+                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* BLOCO NUVEM FIREBASE */}
+            <div className="bg-gradient-to-r from-indigo-50/80 to-sky-50/80 border border-indigo-200/70 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <Cloud className="w-5 h-5 text-indigo-600" />
+                  <h3 className="text-sm font-extrabold text-indigo-950">
+                    Sincronização em Tempo Real (Firebase Firestore)
+                  </h3>
+                </div>
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                    cloudStatus === 'synced'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : cloudStatus === 'error'
+                      ? 'bg-red-100 text-red-700'
+                      : cloudConfig.enabled
+                      ? 'bg-indigo-100 text-indigo-700'
+                      : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {cloudStatus === 'synced'
+                    ? 'Conectado & Sincronizado'
+                    : cloudStatus === 'syncing'
+                    ? 'Sincronizando...'
+                    : cloudStatus === 'error'
+                    ? 'Erro de conexão'
+                    : cloudConfig.enabled
+                    ? 'Ativo'
+                    : 'Desativado'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    ID do Projeto Firebase
+                  </label>
+                  <input
+                    type="text"
+                    value={cloudConfig.projectId}
+                    onChange={(e) =>
+                      setCloudConfig((prev) => ({ ...prev, projectId: e.target.value }))
+                    }
+                    placeholder="Ex: fitcasal-12345"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Código Secreto da Sala (igual nos 2 celulares)
+                  </label>
+                  <input
+                    type="text"
+                    value={cloudConfig.roomCode}
+                    onChange={(e) =>
+                      setCloudConfig((prev) => ({ ...prev, roomCode: e.target.value }))
+                    }
+                    placeholder="Ex: grasiele-eduardo-sala"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-medium"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!cloudConfig.projectId.trim()) {
+                      notify('Informe o ID do Projeto Firebase primeiro.');
+                      return;
+                    }
+                    const nextCfg = { ...cloudConfig, enabled: true };
+                    setCloudConfig(nextCfg);
+                    pullStateFromCloud(nextCfg, false);
+                    notify('Nuvem em tempo real conectada!');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition"
+                >
+                  Conectar Nuvem em Tempo Real
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => pullStateFromCloud(cloudConfig, false)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold transition"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Sincronizar Agora
+                </button>
+
+                {cloudConfig.enabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCloudConfig((prev) => ({ ...prev, enabled: false }));
+                      setCloudStatus('idle');
+                      notify('Sincronização em nuvem pausada.');
+                    }}
+                    className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold transition"
+                  >
+                    Desconectar
+                  </button>
+                )}
+              </div>
+
+              {cloudMessage && (
+                <p className="text-xs font-semibold text-indigo-900">{cloudMessage}</p>
+              )}
+            </div>
+
+            {/* PIN, META SEMANAL & BACKUP */}
+            <form onSubmit={handleSaveSettings} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Novo PIN do Casal (4 a 8 dígitos)
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={newPinInput}
+                  onChange={(e) => setNewPinInput(e.target.value.replace(/\D/g, ''))}
+                  placeholder={`Atual: ${state.pin}`}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Meta Semanal de Treinos (dias/semana)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={7}
+                  value={goalWeeklyInput}
+                  onChange={(e) => setGoalWeeklyInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
+              >
+                Salvar PIN & Meta Semanal
+              </button>
+            </form>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Exportar Backup JSON
+              </button>
+
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition">
+                <Upload className="w-3.5 h-3.5" />
+                Importar Backup JSON
+                <input type="file" accept=".json" onChange={handleImportBackup} className="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONTEÚDO PRINCIPAL */}
+      <main className="max-w-6xl mx-auto px-4 mt-5 space-y-6">
+        {/* ======================================= */}
+        {/* ABA 1: VISÃO GERAL                        */}
+        {/* ======================================= */}
+        {activeTab === 'overview' && (
+          <div className="space-y-6">
+            {/* MASCOTES DE GATINHOS REATIVOS */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[
+                { u: state.users.grasiele, m: grasieleMood },
+                { u: state.users.eduardo, m: eduardoMood }
+              ].map(({ u, m }) => {
+                const weekDone = u.weeklyCompletedCount || 1;
+                const weekGoal = u.weeklyWorkoutGoal || 4;
+                const weekPct = Math.min(100, Math.round((weekDone / weekGoal) * 100));
+
+                return (
+                  <div
+                    key={u.id}
+                    className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm flex items-center gap-4"
+                  >
+                    <CatMascot user={u} mood={m.mood} size={92} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-lg font-extrabold text-slate-900">{u.name}</h2>
+                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${u.badgeBg}`}>
+                          {u.level} • {u.points} pts
+                        </span>
+                      </div>
+                      <p className="text-xs font-bold text-slate-700 mt-0.5">{m.label}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{m.desc}</p>
+
+                      <div className="mt-3">
+                        <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+                          <span>Meta semanal de treinos</span>
+                          <span>
+                            {weekDone}/{weekGoal} dias ({weekPct}%)
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              u.id === 'grasiele' ? 'bg-pink-500' : 'bg-blue-500'
+                            }`}
+                            style={{ width: `${weekPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* CARDS RESUMO */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
+                <p className="text-xs font-semibold text-slate-500">Gastos no Mês</p>
+                <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                  R$ {totalSpent.toFixed(2)}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Orçamento: R$ {Number(state.monthlyBudget).toFixed(2)} ({budgetPct}%)
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
+                <p className="text-xs font-semibold text-slate-500">Acerto 50/50</p>
+                {Math.abs(balanceSummary.net) < 0.01 ? (
+                  <p className="text-lg font-extrabold text-emerald-600 mt-1">Tudo Quitado! ✨</p>
+                ) : balanceSummary.net > 0 ? (
+                  <>
+                    <p className="text-xl font-extrabold text-blue-600 mt-1">
+                      Eduardo → Grasiele
+                    </p>
+                    <p className="text-xs font-bold text-slate-600 mt-1">
+                      R$ {balanceSummary.net.toFixed(2)}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xl font-extrabold text-pink-600 mt-1">
+                      Grasiele → Eduardo
+                    </p>
+                    <p className="text-xs font-bold text-slate-600 mt-1">
+                      R$ {Math.abs(balanceSummary.net).toFixed(2)}
+                    </p>
+                  </>
+                )}
+              </div>
+
+              <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
+                <p className="text-xs font-semibold text-slate-500">Horas de Cardio Registradas</p>
+                <p className="text-lg font-extrabold text-slate-900 mt-1">
+                  Gra: {cardioHoursByUser.grasiele}h • Edu: {cardioHoursByUser.eduardo}h
+                </p>
+                <p className="text-xs text-slate-500 mt-1">Soma total no histórico</p>
+              </div>
+
+              <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
+                <p className="text-xs font-semibold text-slate-500">Calorias Consumidas Hoje</p>
+                <p className="text-lg font-extrabold text-slate-900 mt-1">
+                  Gra: {nutritionByUser.grasiele.kcal} kcal
+                </p>
+                <p className="text-xs font-extrabold text-slate-700">
+                  Edu: {nutritionByUser.eduardo.kcal} kcal
+                </p>
+              </div>
+            </div>
+
+            {/* MODO FÉRIAS & AÇÃO RÁPIDA */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">Modo Férias / Descanso do Casal</h3>
+                <p className="text-xs text-slate-500">
+                  Deixa os gatinhos relaxando sem penalizar a sequência durante viagens ou descanso.
+                </p>
+              </div>
+              <button
+                onClick={handleToggleVacation}
+                className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition ${
+                  state.vacationMode
+                    ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                }`}
+              >
+                {state.vacationMode ? 'Desativar Modo Férias' : 'Ativar Modo Férias'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ======================================= */}
+        {/* ABA 2: FINANÇAS DO CASAL                */}
+        {/* ======================================= */}
+        {activeTab === 'finances' && (
+          <div className="space-y-6">
+            {/* ORÇAMENTO & ACERTO 50/50 */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-extrabold text-slate-900">Orçamento Mensal</h2>
+                  <span className="text-xs font-bold text-slate-600">
+                    R$ {totalSpent.toFixed(2)} / R$ {Number(state.monthlyBudget).toFixed(2)}
+                  </span>
+                </div>
+
+                <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      budgetPct > 90 ? 'bg-red-500' : budgetPct > 70 ? 'bg-amber-500' : 'bg-emerald-500'
+                    }`}
+                    style={{ width: `${budgetPct}%` }}
+                  />
+                </div>
+
+                <form onSubmit={handleSaveBudget} className="flex gap-2">
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={budgetInput}
+                    onChange={(e) => setBudgetInput(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                    placeholder="Novo teto mensal (R$)"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                  >
+                    Salvar Meta
+                  </button>
+                </form>
+
+                {/* DISTRIBUIÇÃO POR CATEGORIA */}
+                <div className="pt-2 space-y-2.5">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                    Gastos por Categoria
+                  </h3>
+                  {categoryBreakdown.map((item) => (
+                    <div key={item.category} className="space-y-1">
+                      <div className="flex justify-between text-xs font-semibold">
+                        <span>{item.category}</span>
+                        <span>
+                          R$ {item.amount.toFixed(2)} ({item.pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-pink-500 to-blue-500"
+                          style={{ width: `${item.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* NOVO LANÇAMENTO & ACERTO */}
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900">Novo Lançamento</h2>
+                    <p className="text-xs text-slate-500">
+                      Registrando como <strong className="text-slate-800">{currentUser.name}</strong>
+                    </p>
+                  </div>
+                  {Math.abs(balanceSummary.net) >= 0.01 && (
+                    <button
+                      type="button"
+                      onClick={handleSettleBalance}
+                      className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                    >
+                      Acertar R$ {Math.abs(balanceSummary.net).toFixed(2)}
+                    </button>
+                  )}
+                </div>
+
+                <form onSubmit={handleAddTransaction} className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      value={txTitle}
+                      onChange={(e) => setTxTitle(e.target.value)}
+                      placeholder="Descrição (ex: Feira, Farmácia...)"
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                    />
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={txAmount}
+                      onChange={(e) => setTxAmount(e.target.value)}
+                      placeholder="Valor (R$)"
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <select
+                      value={txCategory}
+                      onChange={(e) => setTxCategory(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                    >
+                      <option value="Alimentação">Alimentação</option>
+                      <option value="Moradia">Moradia</option>
+                      <option value="Saúde & Fitness">Saúde & Fitness</option>
+                      <option value="Lazer">Lazer</option>
+                      <option value="Transporte">Transporte</option>
+                      <option value="Outros">Outros</option>
+                    </select>
+
+                    <select
+                      value={txSplit}
+                      onChange={(e) => setTxSplit(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                    >
+                      <option value="50/50">Dividir 50/50</option>
+                      <option value="grasiele">Conta da Grasiele</option>
+                      <option value="eduardo">Conta do Eduardo</option>
+                    </select>
+                  </div>
+
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={txRecurring}
+                      onChange={(e) => setTxRecurring(e.target.checked)}
+                      className="rounded"
+                    />
+                    Despesa recorrente mensal
+                  </label>
+
+                  <button
+                    type="submit"
+                    className={`w-full py-2.5 rounded-xl text-white text-xs font-bold ${currentUser.buttonBg}`}
+                  >
+                    Adicionar Gasto
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            {/* HISTÓRICO DE TRANSAÇÕES */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80">
+              <h3 className="text-sm font-extrabold text-slate-900 mb-3">Lançamentos Recentes</h3>
+              <div className="divide-y divide-slate-100">
+                {state.transactions.map((tx) => (
+                  <div key={tx.id} className="py-3 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">
+                        {tx.title}{' '}
+                        {tx.recurring && (
+                          <span className="ml-1.5 text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                            Recorrente
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {tx.category} • Pago por{' '}
+                        <strong className="capitalize">{state.users[tx.paidBy]?.name || tx.paidBy}</strong> •{' '}
+                        {tx.split === '50/50' ? '50/50' : tx.split} • {tx.date}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-extrabold text-slate-900">
+                        R$ {Number(tx.amount).toFixed(2)}
+                      </span>
+                      <button
+                        onClick={() => handleDeleteTransaction(tx.id)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* CAIXINHAS DO CASAL */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-4">
+              <div className="flex items-center gap-2">
+                <PiggyBank className="w-5 h-5 text-pink-600" />
+                <h2 className="text-base font-extrabold text-slate-900">Caixinhas & Sonhos do Casal</h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {state.caixinhas.map((c) => {
+                  const pct = Math.min(100, Math.round((c.current / Math.max(1, c.target)) * 100));
+                  return (
+                    <div key={c.id} className="rounded-2xl border border-slate-200 p-4 space-y-3">
+                      <div>
+                        <p className="text-sm font-extrabold text-slate-900">{c.name}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          R$ {Number(c.current).toFixed(2)} de R$ {Number(c.target).toFixed(2)} ({pct}%)
+                        </p>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full bg-gradient-to-r ${c.color}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={caixinhaAddAmounts[c.id] || ''}
+                          onChange={(e) =>
+                            setCaixinhaAddAmounts((prev) => ({ ...prev, [c.id]: e.target.value }))
+                          }
+                          placeholder="Valor R$"
+                          className="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleContributeCaixinha(c.id)}
+                          className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                        >
+                          Guardar
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ======================================= */}
+        {/* ABA 3: TREINOS & CARDIO                 */}
+        {/* ======================================= */}
+        {activeTab === 'workouts' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* TREINO DE FORÇA / MUSCULAÇÃO */}
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Registrar Treino ({currentUser.name})
+                  </h2>
+                  <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${currentUser.badgeBg}`}>
+                    {currentUser.streak} dias seguidos
+                  </span>
+                </div>
+
+                <form onSubmit={handleAddStrengthWorkout} className="space-y-3">
+                  <input
+                    type="text"
+                    value={workoutType}
+                    onChange={(e) => setWorkoutType(e.target.value)}
+                    placeholder="Foco do treino (ex: Inferiores, Costas & Bíceps...)"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Duração (min)
+                      </label>
+                      <input
+                        type="number"
+                        min={5}
+                        value={workoutDuration}
+                        onChange={(e) => setWorkoutDuration(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Kcal (opcional — estima sozinho)
+                      </label>
+                      <input
+                        type="number"
+                        value={workoutKcal}
+                        onChange={(e) => setWorkoutKcal(e.target.value)}
+                        placeholder={`Auto (~${Math.round(
+                          Math.max(5, parseInt(workoutDuration || '45', 10)) *
+                            0.11 *
+                            Number(currentUser.weight || 70)
+                        )} kcal)`}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className={`w-full py-2.5 rounded-xl text-white text-xs font-bold ${currentUser.buttonBg}`}
+                  >
+                    Salvar Check-in de Treino
+                  </button>
+                </form>
+              </div>
+
+              {/* CARDIO: MODALIDADE, HORAS/MINUTOS & KCAL */}
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900">
+                      Registrar Cardio ({currentUser.name})
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Total cardio: Gra <strong>{cardioHoursByUser.grasiele}h</strong> • Edu{' '}
+                      <strong>{cardioHoursByUser.eduardo}h</strong>
+                    </p>
+                  </div>
+                  <Clock className="w-5 h-5 text-blue-600" />
+                </div>
+
+                <form onSubmit={handleAddCardioWorkout} className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Qual cardio foi?
+                      </label>
+                      <select
+                        value={cardioModalityId}
+                        onChange={(e) => setCardioModalityId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                      >
+                        {CARDIO_MODALITIES.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Unidade de tempo
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (cardioTimeUnit === 'hours') {
+                              setCardioTimeValue(String(Math.round(Number(cardioTimeValue || 0) * 60)));
+                            }
+                            setCardioTimeUnit('minutes');
+                          }}
+                          className={`py-1 rounded-lg text-xs font-bold ${
+                            cardioTimeUnit === 'minutes' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                          }`}
+                        >
+                          Minutos
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (cardioTimeUnit === 'minutes') {
+                              setCardioTimeValue(String(Number((Number(cardioTimeValue || 0) / 60).toFixed(2))));
+                            }
+                            setCardioTimeUnit('hours');
+                          }}
+                          className={`py-1 rounded-lg text-xs font-bold ${
+                            cardioTimeUnit === 'hours' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                          }`}
+                        >
+                          Horas
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Tempo ({cardioTimeUnit === 'hours' ? 'horas, ex: 1.5' : 'minutos, ex: 40'})
+                      </label>
+                      <input
+                        type="number"
+                        step={cardioTimeUnit === 'hours' ? '0.1' : '1'}
+                        min="0.1"
+                        value={cardioTimeValue}
+                        onChange={(e) => setCardioTimeValue(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Kcal (ou deixe vazio p/ auto)
+                      </label>
+                      <input
+                        type="number"
+                        value={cardioManualKcal}
+                        onChange={(e) => setCardioManualKcal(e.target.value)}
+                        placeholder={`Auto: ${estimatedCardioKcal} kcal`}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-50 rounded-xl px-3 py-2 text-[11px] text-slate-600 flex justify-between">
+                    <span>
+                      Tempo total: <strong>{previewCardioMinutes} min</strong> ({(previewCardioMinutes / 60).toFixed(2)}h)
+                    </span>
+                    <span>
+                      Estimativa: <strong>{estimatedCardioKcal} kcal</strong> ({currentUser.weight} kg)
+                    </span>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                  >
+                    Salvar Cardio ({cardioManualKcal.trim() ? `${cardioManualKcal} kcal` : `${estimatedCardioKcal} kcal`})
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            {/* HISTÓRICO DE TREINOS & CARDIO */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-3">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Histórico de Treinos e Cardio (Editar Kcal ou Excluir)
+              </h3>
+              <div className="divide-y divide-slate-100">
+                {state.workoutLogs.map((w) => {
+                  const ownerName = state.users[w.userId]?.name || w.userId;
+                  const isEditing = editingKcalId === w.id;
+                  return (
+                    <div key={w.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-slate-800">
+                          <span className="mr-1.5 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            {ownerName}
+                          </span>
+                          {w.label}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {w.durationMinutes} min ({(Number(w.durationMinutes || 0) / 60).toFixed(1)}h) • {w.time}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {isEditing ? (
+                          <>
+                            <input
+                              type="number"
+                              value={editingKcalValue}
+                              onChange={(e) => setEditingKcalValue(e.target.value)}
+                              className="w-20 px-2 py-1 rounded-lg border border-slate-300 text-xs"
+                            />
+                            <button
+                              onClick={() => handleSaveEditedKcal(w.id)}
+                              className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700"
+                            >
+                              <Check className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => setEditingKcalId(null)}
+                              className="p-1.5 rounded-lg bg-slate-100 text-slate-600"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-xs font-extrabold text-slate-900 mr-1">
+                              {w.kcal} kcal
+                            </span>
+                            <button
+                              onClick={() => {
+                                setEditingKcalId(w.id);
+                                setEditingKcalValue(String(w.kcal));
+                              }}
+                              title="Corrigir kcal"
+                              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteWorkout(w.id)}
+                              title="Excluir registro"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* PESO CORPORAL & RECORDES PESSOAIS (PRs) */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-4">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Peso Corporal & Evolução ({currentUser.name}: {currentUser.weight} kg)
+                </h3>
+                <form onSubmit={handleUpdateWeight} className="flex gap-2">
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={newWeight}
+                    onChange={(e) => setNewWeight(e.target.value)}
+                    placeholder={`Novo peso em kg (atual: ${currentUser.weight})`}
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                  >
+                    Atualizar Peso
+                  </button>
+                </form>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {(currentUser.weightHistory || []).map((entry, idx) => (
+                    <span
+                      key={idx}
+                      className="text-xs px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold"
+                    >
+                      {entry.date}: <strong>{entry.weight} kg</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-4">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Recordes Pessoais / PRs ({currentUser.name})
+                </h3>
+                <form onSubmit={handleAddPr} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={prExercise}
+                    onChange={(e) => setPrExercise(e.target.value)}
+                    placeholder="Exercício (ex: Leg Press)"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={prWeight}
+                    onChange={(e) => setPrWeight(e.target.value)}
+                    placeholder="Carga kg"
+                    className="w-24 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                  >
+                    + PR
+                  </button>
+                </form>
+
+                <div className="space-y-2">
+                  {currentUser.prs.map((pr, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl"
+                    >
+                      <span className="font-bold text-slate-800">{pr.exercise}</span>
+                      <span className="font-extrabold text-slate-900">
+                        {pr.weight} {pr.unit}{' '}
+                        <span className="text-[11px] font-normal text-slate-400">({pr.date})</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ======================================= */}
+        {/* ABA 4: ALIMENTAÇÃO                      */}
+        {/* ======================================= */}
+        {activeTab === 'nutrition' && (
+          <div className="space-y-6">
+            {/* BALANÇO DIÁRIO */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {['grasiele', 'eduardo'].map((uid) => {
+                const u = state.users[uid];
+                const n = nutritionByUser[uid];
+                return (
+                  <div
+                    key={uid}
+                    className="bg-white rounded-3xl p-5 border border-slate-200/80 flex items-center justify-between"
+                  >
+                    <div>
+                      <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${u.badgeBg}`}>
+                        {u.name}
+                      </span>
+                      <p className="text-2xl font-extrabold text-slate-900 mt-2">{n.kcal} kcal</p>
+                      <p className="text-xs text-slate-500">
+                        Proteínas: <strong>{n.protein.toFixed(1)}g</strong> • {n.count} refeições/itens
+                      </p>
+                    </div>
+                    <div className="text-right text-xs text-slate-500">
+                      <p>Gasto treino hoje:</p>
+                      <p className="text-sm font-extrabold text-emerald-600">{u.todayCaloriesBurned} kcal</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* LISTA INTELIGENTE DE INGREDIENTES */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-4">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Lista de Ingredientes ({currentUser.name})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Itens como ovo, banana e pão já sabem o peso por unidade; outros pedem o peso em gramas.
+                  </p>
+                </div>
+
+                <form onSubmit={handleAddCatalogMeal} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Escolha o alimento
+                    </label>
+                    <select
+                      value={selectedFoodId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSelectedFoodId(nextId);
+                        const found = FOOD_CATALOG.find((x) => x.id === nextId);
+                        if (found?.mode === 'grams') {
+                          setFoodGrams(String(found.defaultGrams || 150));
+                        } else {
+                          setFoodQuantity('1');
+                        }
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-medium"
+                    >
+                      {FOOD_CATALOG.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name} —{' '}
+                          {item.mode === 'unit'
+                            ? `padrão ${item.gramsPerUnit}g/${item.unitLabel.replace('(s)', '')}`
+                            : 'informar peso (g)'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {selectedFood.mode === 'unit' ? (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Quantidade ({selectedFood.unitLabel}) — {selectedFood.gramsPerUnit}g cada
+                      </label>
+                      <div className="flex gap-2">
+                        {['1', '2', '3', '4'].map((q) => (
+                          <button
+                            key={q}
+                            type="button"
+                            onClick={() => setFoodQuantity(q)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                              foodQuantity === q
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-slate-50 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {q}x
+                          </button>
+                        ))}
+                        <input
+                          type="number"
+                          min="0.5"
+                          step="0.5"
+                          value={foodQuantity}
+                          onChange={(e) => setFoodQuantity(e.target.value)}
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Peso consumido (em gramas)
+                      </label>
+                      <div className="flex gap-2">
+                        {['100', '150', '200'].map((g) => (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() => setFoodGrams(g)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                              foodGrams === g
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-slate-50 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {g}g
+                          </button>
+                        ))}
+                        <input
+                          type="number"
+                          min="1"
+                          value={foodGrams}
+                          onChange={(e) => setFoodGrams(e.target.value)}
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="bg-slate-50 rounded-2xl p-3 flex items-center justify-between text-xs">
+                    <span>
+                      Peso total: <strong>{previewFoodNutrition.grams}g</strong>
+                    </span>
+                    <span>
+                      <strong>{previewFoodNutrition.kcal} kcal</strong> •{' '}
+                      <strong>{previewFoodNutrition.protein}g</strong> prot
+                    </span>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className={`w-full py-2.5 rounded-xl text-white text-xs font-bold ${currentUser.buttonBg}`}
+                  >
+                    Adicionar ao Diário Alimentar
+                  </button>
+                </form>
+              </div>
+
+              {/* ALIMENTO AVULSO */}
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-4">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">+ Alimento Avulso</h2>
+                  <p className="text-xs text-slate-500">
+                    Para lanches prontos, refeições fora de casa ou rótulos específicos.
+                  </p>
+                </div>
+
+                <form onSubmit={handleAddCustomMeal} className="space-y-3">
+                  <input
+                    type="text"
+                    value={customFoodName}
+                    onChange={(e) => setCustomFoodName(e.target.value)}
+                    placeholder="Nome do alimento / refeição"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <input
+                      type="number"
+                      value={customFoodKcal}
+                      onChange={(e) => setCustomFoodKcal(e.target.value)}
+                      placeholder="Calorias (kcal)"
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                    />
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={customFoodProtein}
+                      onChange={(e) => setCustomFoodProtein(e.target.value)}
+                      placeholder="Proteínas (g) opcional"
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                  >
+                    Adicionar Alimento Avulso
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            {/* REGISTROS DO DIA */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80">
+              <h3 className="text-sm font-extrabold text-slate-900 mb-3">Itens Consumidos</h3>
+              <div className="divide-y divide-slate-100">
+                {state.mealLogs.map((m) => (
+                  <div key={m.id} className="py-3 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">
+                        <span className="mr-1.5 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                          {state.users[m.userId]?.name || m.userId}
+                        </span>
+                        {m.foodName}
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {m.detail} • {m.protein}g prot • {m.time}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-extrabold text-slate-900">{m.kcal} kcal</span>
+                      <button
+                        onClick={() => handleDeleteMeal(m.id)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ======================================= */}
+        {/* ABA 5: PLANEJAMENTO                      */}
+        {/* ======================================= */}
+        {activeTab === 'planning' && (
+          <div className="bg-white rounded-3xl p-5 border border-slate-200/80 space-y-5">
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900">
+                Metas & Planejamento do Casal
+              </h2>
+              <p className="text-xs text-slate-500">
+                Acompanhem objetivos financeiros, treinos e projetos juntos.
+              </p>
+            </div>
+
+            <form onSubmit={handleAddGoal} className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={newGoalTitle}
+                onChange={(e) => setNewGoalTitle(e.target.value)}
+                placeholder="Nova meta (ex: Juntar R$ 1.000 para viagem, treinar 5x...)"
+                className="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-300 text-xs"
+              />
+              <select
+                value={newGoalOwner}
+                onChange={(e) => setNewGoalOwner(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+              >
+                <option value="casal">Casal</option>
+                <option value="grasiele">Grasiele</option>
+                <option value="eduardo">Eduardo</option>
+              </select>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+              >
+                Adicionar Meta
+              </button>
+            </form>
+
+            <div className="space-y-3">
+              {state.goals.map((g) => (
+                <div key={g.id} className="rounded-2xl border border-slate-200 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <p className="text-sm font-extrabold text-slate-900">{g.title}</p>
+                      <p className="text-[11px] text-slate-500 capitalize">
+                        Responsável: <strong>{g.owner}</strong> • {g.due}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleStepGoalProgress(g.id, -10)}
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold"
+                      >
+                        -10%
+                      </button>
+                      <span className="text-xs font-extrabold text-slate-800 w-10 text-center">
+                        {g.progress}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleStepGoalProgress(g.id, 10)}
+                        className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                      >
+                        +10%
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-pink-500 to-blue-500 transition-all"
+                      style={{ width: `${g.progress}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
